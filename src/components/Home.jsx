@@ -5,8 +5,6 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   RefreshCw,
   Search,
@@ -20,6 +18,7 @@ import {
 } from '../lib/ballot'
 import Avatar, { ProductImage } from './Avatar'
 import BuyVotesFlow from './BuyVotesFlow'
+import QrisDummyPanel from './QrisDummyPanel'
 import Button from './ui/Button'
 import Card from './ui/Card'
 import Field, { INPUT_BASE_CLASS } from './ui/Field'
@@ -213,10 +212,11 @@ function CardGridSkeleton({ count = 3, colsClass = 'md:grid-cols-2 lg:grid-cols-
 
 /**
  * Hero Carousel 2 slide bergaya kaca berlapis glow, judul campuran sans + Instrument Serif italic,
- * panah kiri/kanan, indikator titik, geser sentuh/mouse, dan keyboard. Tanpa kotak statistik.
+ * berpindah otomatis setiap 5 detik dan mendukung geser sentuh/mouse tanpa tombol panah kiri/kanan.
  */
 function HeroCarousel({ onStartVoting, onViewProducts }) {
   const [activeIndex, setActiveIndex] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
   const dragStartXRef = useRef(null)
 
   const slides = [
@@ -250,6 +250,19 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
     },
   ]
 
+  useEffect(() => {
+    if (isPaused) return undefined
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) return undefined
+
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev === slides.length - 1 ? 0 : prev + 1))
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [isPaused, slides.length])
+
   function handlePrev() {
     setActiveIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1))
   }
@@ -260,6 +273,7 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
 
   function handlePointerDown(e) {
     if (e.target instanceof HTMLElement && e.target.closest('button, a')) return
+    setIsPaused(true)
     dragStartXRef.current = e.clientX
   }
 
@@ -267,11 +281,13 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
     if (dragStartXRef.current === null) return
     const deltaX = e.clientX - dragStartXRef.current
     dragStartXRef.current = null
-    if (deltaX < -45) setActiveIndex(1)
-    else if (deltaX > 45) setActiveIndex(0)
+    setIsPaused(false)
+    if (deltaX < -40) handleNext()
+    else if (deltaX > 40) handlePrev()
   }
 
   function handleTouchStart(e) {
+    setIsPaused(true)
     dragStartXRef.current = e.touches[0]?.clientX ?? null
   }
 
@@ -280,8 +296,9 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
     const endX = e.changedTouches[0]?.clientX ?? dragStartXRef.current
     const deltaX = endX - dragStartXRef.current
     dragStartXRef.current = null
-    if (deltaX < -40) setActiveIndex(1)
-    else if (deltaX > 40) setActiveIndex(0)
+    setIsPaused(false)
+    if (deltaX < -36) handleNext()
+    else if (deltaX > 36) handlePrev()
   }
 
   function handleKeyDown(e) {
@@ -302,14 +319,18 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
       aria-label="Sorotan utama AjakMain E-Voting"
       tabIndex={0}
       onKeyDown={handleKeyDown}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => {
+        dragStartXRef.current = null
+        setIsPaused(false)
+      }}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      onPointerLeave={() => {
-        dragStartXRef.current = null
-      }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="glass-panel relative overflow-hidden rounded-3xl select-none"
+      className="glass-panel relative cursor-grab overflow-hidden rounded-3xl select-none active:cursor-grabbing"
     >
       {/* Glow atmosfer halus di bagian atas wadah hero (maksimal 14%) */}
       <div
@@ -386,8 +407,8 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
         })}
       </div>
 
-      {/* Bar kontrol bawah: panah kiri/kanan + indikator titik */}
-      <div className="relative flex items-center justify-between gap-4 border-t border-white/[0.08] px-7 py-4 sm:px-10 lg:px-14">
+      {/* Indikator titik bawah (tanpa tombol panah kiri/kanan, langsung swipe & auto-pindah) */}
+      <div className="relative flex items-center justify-between gap-4 border-t border-white/[0.08] px-7 py-3 sm:px-10 lg:px-14">
         <div className="flex items-center gap-1.5">
           {slides.map((slide, idx) => {
             const isCurrent = idx === activeIndex
@@ -417,22 +438,7 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <IconButton
-            label="Slide sebelumnya"
-            tone={isTselSlide ? 'tsel' : 'default'}
-            onClick={handlePrev}
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </IconButton>
-          <IconButton
-            label="Slide berikutnya"
-            tone={isTselSlide ? 'tsel' : 'default'}
-            onClick={handleNext}
-          >
-            <ChevronRight className="h-5 w-5" />
-          </IconButton>
-        </div>
+        <span className="text-[13px] text-muted">Geser untuk pindah slide</span>
       </div>
     </section>
   )
@@ -449,13 +455,14 @@ function DirectProductCheckoutModal({
 }) {
   const [buyerName, setBuyerName] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
+  const [step, setStep] = useState('form') // 'form' | 'qris' | 'receipt'
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [receipt, setReceipt] = useState(null)
   const [copied, setCopied] = useState(false)
 
-  async function handleSubmit(e) {
+  function handleProceedToQris(e) {
     e.preventDefault()
     setFormError('')
     const nextErrors = {}
@@ -476,15 +483,21 @@ function DirectProductCheckoutModal({
     }
 
     setFieldErrors({})
+    setStep('qris')
+  }
+
+  async function handleConfirmQris() {
+    setFormError('')
     setSubmitting(true)
 
     try {
       const result = await purchaseProductForCode({
         productId: product.id,
-        buyerName: trimmedName,
-        whatsapp: trimmedWa,
+        buyerName: buyerName.trim(),
+        whatsapp: whatsapp.trim(),
       })
       setReceipt(result)
+      setStep('receipt')
       onPurchased?.(result.code)
     } catch (err) {
       setFormError(
@@ -511,44 +524,71 @@ function DirectProductCheckoutModal({
   const bonusVotes = Number(product.bonus_votes) || 0
   const formId = 'direct-product-checkout-form'
 
-  const footerNode = receipt ? (
-    <Button
-      variant="primary"
-      withArrow
-      className="w-full"
-      onClick={() => onUseCodeForVoting?.(receipt.code)}
-    >
-      Pakai kode untuk vote
-    </Button>
-  ) : (
-    <Button
-      type="submit"
-      form={formId}
-      variant="tsel"
-      withArrow
-      disabled={submitting || stock <= 0}
-      className="w-full"
-    >
-      {submitting
-        ? 'Memproses QRIS...'
-        : `Bayar dengan QRIS (simulasi) — ${formatRupiah(product.price)}`}
-    </Button>
-  )
+  let footerNode
+  if (step === 'receipt' && receipt) {
+    footerNode = (
+      <Button
+        variant="primary"
+        withArrow
+        className="w-full"
+        onClick={() => onUseCodeForVoting?.(receipt.code)}
+      >
+        Pakai kode untuk vote
+      </Button>
+    )
+  } else if (step === 'qris') {
+    footerNode = (
+      <Button
+        variant="tsel"
+        withArrow
+        disabled={submitting}
+        onClick={handleConfirmQris}
+        className="w-full"
+      >
+        {submitting
+          ? 'Memverifikasi pembayaran...'
+          : 'Saya sudah bayar (simulasi)'}
+      </Button>
+    )
+  } else {
+    footerNode = (
+      <Button
+        type="submit"
+        form={formId}
+        variant="tsel"
+        withArrow
+        disabled={submitting || stock <= 0}
+        className="w-full"
+      >
+        Bayar dengan QRIS — {formatRupiah(product.price)}
+      </Button>
+    )
+  }
+
+  const modalTitle =
+    step === 'receipt'
+      ? 'Pembayaran berhasil'
+      : step === 'qris'
+        ? 'Selesaikan pembayaran QRIS'
+        : 'Beli langsung produk Telkomsel'
+
+  const modalSubtitle =
+    step === 'receipt'
+      ? 'Kode suara siap dipakai di event mana pun'
+      : step === 'qris'
+        ? 'Pindai QR simulasi lalu konfirmasi untuk menerbitkan kode suara'
+        : 'Tanpa keranjang — bonus kode suara langsung terbit'
 
   return (
     <Modal
-      title={receipt ? 'Pembayaran berhasil' : 'Beli langsung produk Telkomsel'}
-      subtitle={
-        receipt
-          ? 'Kode suara siap dipakai di event mana pun'
-          : 'Tanpa keranjang — bonus kode suara langsung terbit'
-      }
+      title={modalTitle}
+      subtitle={modalSubtitle}
       onClose={onClose}
       disableClose={submitting}
       tone="tsel"
       footer={footerNode}
     >
-      {receipt ? (
+      {step === 'receipt' && receipt ? (
         <div className="space-y-7">
           <div className="rounded-2xl border border-accent/30 bg-accent/[0.10] p-6 text-center">
             <CheckCircle2
@@ -600,10 +640,27 @@ function DirectProductCheckoutModal({
             </div>
           </div>
         </div>
+      ) : step === 'qris' ? (
+        <QrisDummyPanel
+          itemTitle={product.name}
+          itemSubtitle={`+${bonusVotes} bonus suara`}
+          amount={product.price}
+          buyerName={buyerName.trim()}
+          whatsapp={whatsapp.trim()}
+          tone="tsel"
+          submitting={submitting}
+          error={formError}
+          showActions={false}
+          onBack={() => {
+            setFormError('')
+            setStep('form')
+          }}
+          onConfirm={handleConfirmQris}
+        />
       ) : (
         <form
           id={formId}
-          onSubmit={handleSubmit}
+          onSubmit={handleProceedToQris}
           noValidate
           className="space-y-6"
         >
@@ -1165,9 +1222,137 @@ function VoteCandidateModal({
   )
 }
 
+/**
+ * Modal Detail Kandidat: menampilkan foto besar, peringkat, perolehan suara,
+ * persentase suara di event, serta daftar event lain yang diikuti kandidat.
+ */
+function CandidateDetailModal({
+  entry,
+  event,
+  otherParticipations = [],
+  onClose,
+  onStartVote,
+  onJumpToEvent,
+}) {
+  const candidateName = entry.participant?.name || 'Kandidat'
+  const candidateImg = entry.participant?.image_url
+  const candidateVotes = Number(entry.vote_count) || 0
+  const eventTotalVotes = Number(event.totalVotes) || 0
+  const sharePercent =
+    eventTotalVotes > 0
+      ? ((candidateVotes / eventTotalVotes) * 100).toFixed(1)
+      : '0.0'
+
+  const footerNode = event.timing.canVote ? (
+    <Button variant="primary" withArrow className="w-full" onClick={onStartVote}>
+      Vote untuk {candidateName}
+    </Button>
+  ) : (
+    <Button variant="secondary" className="w-full" onClick={onClose}>
+      Tutup
+    </Button>
+  )
+
+  return (
+    <Modal
+      title={candidateName}
+      subtitle={`Detail kandidat di ${event.title}`}
+      onClose={onClose}
+      footer={footerNode}
+    >
+      <div className="space-y-6">
+        {/* Foto besar kandidat */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-bg">
+          <Avatar
+            src={candidateImg}
+            name={candidateName}
+            variant="block"
+            className="h-full w-full"
+            textClassName="text-6xl"
+          />
+          <div className="absolute left-4 top-4">
+            <RankPill rank={entry.rank} />
+          </div>
+        </div>
+
+        {/* Statistik suara pada event ini */}
+        <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-bg/70 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium text-muted">
+              Perolehan di event ini
+            </span>
+            <span
+              className={`rounded-full px-3 py-0.5 text-[13px] font-semibold ${event.timing.badgeClass}`}
+            >
+              {event.timing.label}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
+              <span className="block text-[13px] text-muted">Total suara</span>
+              <span className="mt-1 block text-2xl font-bold text-accent">
+                {candidateVotes.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
+              <span className="block text-[13px] text-muted">Porsi suara</span>
+              <span className="mt-1 block text-2xl font-bold text-heading">
+                {sharePercent}%
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[13px] text-muted">
+              <span>Posisi terhadap peringkat 1</span>
+              <span className="font-semibold text-ink">
+                Peringkat #{entry.rank}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-accent to-accent-hi transition-all duration-200"
+                style={{ width: `${entry.proportion}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Event lain yang diikuti kandidat */}
+        {otherParticipations.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-ink">
+              Event lain yang diikuti
+            </p>
+            <div className="space-y-2">
+              {otherParticipations.map((item) => (
+                <button
+                  key={item.entryId}
+                  type="button"
+                  onClick={() => onJumpToEvent?.(item.eventId)}
+                  className="flex w-full min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-left transition-colors duration-150 hover:border-white/[0.14] hover:bg-white/[0.06]"
+                >
+                  <span className="truncate text-sm font-semibold text-heading">
+                    {item.eventTitle}
+                  </span>
+                  <span className="shrink-0 text-[13px] font-semibold text-accent">
+                    {item.votes.toLocaleString('id-ID')} suara
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 export default function Home({
   refreshTrigger = 0,
-  productsTabSignal = 0,
+  navSignal = null,
+  onSectionChange,
   onDataChanged,
 }) {
   const [sectionTab, setSectionTab] = useState('voting') // 'voting' | 'products'
@@ -1185,6 +1370,7 @@ export default function Home({
   const [searchQuery, setSearchQuery] = useState('')
   const [productSearch, setProductSearch] = useState('')
 
+  const [detailCandidateContext, setDetailCandidateContext] = useState(null)
   const [activeVoteContext, setActiveVoteContext] = useState(null)
   const [directPurchaseProduct, setDirectPurchaseProduct] = useState(null)
   const [savedVoteCode, setSavedVoteCode] = useState('')
@@ -1195,15 +1381,27 @@ export default function Home({
   }, [])
 
   useEffect(() => {
-    if (productsTabSignal <= 0) return undefined
+    if (!navSignal || navSignal.nonce <= 0) return undefined
     const timer = setTimeout(() => {
-      setSectionTab('products')
-      document
-        .getElementById('products-grid')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      if (navSignal.target === 'products') {
+        setSectionTab('products')
+        document
+          .getElementById('products-grid')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      } else if (navSignal.target === 'voting') {
+        setSectionTab('voting')
+        document
+          .getElementById('voting-section')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      } else {
+        setSectionTab('voting')
+        setSelectedEventId(null)
+        setSearchQuery('')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
     }, 30)
     return () => clearTimeout(timer)
-  }, [productsTabSignal])
+  }, [navSignal])
 
   const fetchAllData = useCallback(async () => {
     const [eventsRes, entriesRes, productsRes] = await Promise.all([
@@ -1362,13 +1560,18 @@ export default function Home({
     }, 60)
   }
 
+  function handleSectionTabChange(nextTab) {
+    setSectionTab(nextTab)
+    onSectionChange?.(nextTab)
+  }
+
   function handleHeroStartVoting() {
-    setSectionTab('voting')
+    handleSectionTabChange('voting')
     scrollToId('voting-section')
   }
 
   function handleHeroViewProducts() {
-    setSectionTab('products')
+    handleSectionTabChange('products')
     scrollToId('products-grid')
   }
 
@@ -1376,7 +1579,7 @@ export default function Home({
     setSavedVoteCode(code)
     setDirectPurchaseProduct(null)
     setSelectedEventId(null)
-    setSectionTab('voting')
+    handleSectionTabChange('voting')
     scrollToId('voting-section')
   }
 
@@ -1399,7 +1602,7 @@ export default function Home({
           <SegmentedTabs
             tabs={mainTabs}
             activeKey={sectionTab}
-            onChange={setSectionTab}
+            onChange={handleSectionTabChange}
             ariaLabel="Bagian halaman utama"
           />
         </div>
@@ -1604,11 +1807,11 @@ export default function Home({
                       setSelectedEventId(null)
                       setSearchQuery('')
                     }}
-                    className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+                    className="group inline-flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-full border border-accent/40 bg-surface/95 px-5 py-2.5 text-sm font-semibold text-heading shadow-sm transition-colors duration-150 hover:border-accent hover:bg-accent/[0.12]"
                   >
                     <ArrowLeft
                       aria-hidden="true"
-                      className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
+                      className="h-4 w-4 text-accent transition-transform duration-150 group-hover:-translate-x-0.5"
                     />
                     <span>Kembali ke daftar event</span>
                   </button>
@@ -1735,10 +1938,20 @@ export default function Home({
                         <Card
                           key={entry.id}
                           as="article"
-                          interactive={selectedEvent.timing.canVote}
+                          interactive
                           className="flex flex-col overflow-hidden"
                         >
-                          <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-white/[0.08] bg-bg">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDetailCandidateContext({
+                                entry,
+                                event: selectedEvent,
+                              })
+                            }
+                            aria-label={`Lihat detail kandidat ${candidateName}`}
+                            className="relative aspect-[4/3] w-full cursor-pointer overflow-hidden border-b border-white/[0.08] bg-bg text-left"
+                          >
                             <Avatar
                               src={candidateImg}
                               name={candidateName}
@@ -1749,12 +1962,23 @@ export default function Home({
                             <div className="absolute left-3.5 top-3.5">
                               <RankPill rank={entry.rank} />
                             </div>
-                          </div>
+                          </button>
 
                           <div className="flex flex-1 flex-col p-5 sm:p-6">
-                            <h3 className="line-clamp-2 text-lg font-bold text-heading">
-                              {candidateName}
-                            </h3>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDetailCandidateContext({
+                                  entry,
+                                  event: selectedEvent,
+                                })
+                              }
+                              className="cursor-pointer text-left"
+                            >
+                              <h3 className="line-clamp-2 text-lg font-bold text-heading transition-colors duration-150 hover:text-accent">
+                                {candidateName}
+                              </h3>
+                            </button>
 
                             <div className="mt-4 space-y-2">
                               <div className="flex items-center justify-between text-[13px]">
@@ -1773,22 +1997,38 @@ export default function Home({
                               </div>
                             </div>
 
-                            <Button
-                              variant="primary"
-                              withArrow={selectedEvent.timing.canVote}
-                              disabled={!selectedEvent.timing.canVote}
-                              onClick={() =>
-                                setActiveVoteContext({
-                                  entry,
-                                  event: selectedEvent,
-                                })
-                              }
-                              className="mt-6 w-full"
-                            >
-                              {selectedEvent.timing.canVote
-                                ? 'Vote'
-                                : 'Voting belum dibuka'}
-                            </Button>
+                            <div className="mt-6 flex items-center gap-2.5">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  setDetailCandidateContext({
+                                    entry,
+                                    event: selectedEvent,
+                                  })
+                                }
+                              >
+                                Detail
+                              </Button>
+
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                withArrow={selectedEvent.timing.canVote}
+                                disabled={!selectedEvent.timing.canVote}
+                                onClick={() =>
+                                  setActiveVoteContext({
+                                    entry,
+                                    event: selectedEvent,
+                                  })
+                                }
+                                className="flex-1"
+                              >
+                                {selectedEvent.timing.canVote
+                                  ? 'Vote'
+                                  : 'Belum dibuka'}
+                              </Button>
+                            </div>
                           </div>
                         </Card>
                       )
@@ -1983,6 +2223,43 @@ export default function Home({
         />
       )}
 
+      {/* Modal Detail Kandidat */}
+      {detailCandidateContext && (
+        <CandidateDetailModal
+          entry={detailCandidateContext.entry}
+          event={detailCandidateContext.event}
+          otherParticipations={entries
+            .filter(
+              (item) =>
+                String(item.participant_id) ===
+                  String(detailCandidateContext.entry.participant_id) &&
+                item.event_id !== detailCandidateContext.event.id,
+            )
+            .map((item) => {
+              const ev = visibleEvents.find((v) => v.id === item.event_id)
+              if (!ev) return null
+              return {
+                entryId: item.id,
+                eventId: ev.id,
+                eventTitle: ev.title,
+                votes: Number(item.vote_count) || 0,
+              }
+            })
+            .filter(Boolean)}
+          onClose={() => setDetailCandidateContext(null)}
+          onStartVote={() => {
+            const ctx = detailCandidateContext
+            setDetailCandidateContext(null)
+            setActiveVoteContext(ctx)
+          }}
+          onJumpToEvent={(targetEventId) => {
+            setDetailCandidateContext(null)
+            setSelectedEventId(targetEventId)
+            setSearchQuery('')
+          }}
+        />
+      )}
+
       {/* Popup Vote pada Kartu Kandidat */}
       {activeVoteContext && (
         <VoteCandidateModal
@@ -1997,7 +2274,7 @@ export default function Home({
           }}
           onGoToProducts={() => {
             setActiveVoteContext(null)
-            setSectionTab('products')
+            handleSectionTabChange('products')
             scrollToId('products-grid')
           }}
         />

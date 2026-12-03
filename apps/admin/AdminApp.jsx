@@ -4,9 +4,9 @@ import Tag from '../../src/components/ui/Tag'
 export default function AdminApp() {
   return (
     <div className="flex min-h-screen flex-col text-ink">
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-bg/85 backdrop-blur-md">
-        <div className="container-app flex items-center justify-between gap-4 py-3.5">
-          <div className="flex flex-col">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-bg/90 backdrop-blur-md">
+        <div className="container-app flex items-center justify-between gap-4 py-3">
+          <div className="flex flex-col leading-tight">
             <span className="text-lg font-bold tracking-tight text-heading">
               AjakMain Admin
             </span>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, Check, CheckCircle2, Copy } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { formatRupiah, purchaseVotePackage } from '../lib/ballot'
+import QrisDummyPanel from './QrisDummyPanel'
 import Button from './ui/Button'
 import Field, { INPUT_BASE_CLASS } from './ui/Field'
 
@@ -23,6 +24,7 @@ export default function BuyVotesFlow({
   const [selectedId, setSelectedId] = useState('')
   const [buyerName, setBuyerName] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
+  const [step, setStep] = useState('form') // 'form' | 'qris' | 'receipt'
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -95,7 +97,7 @@ export default function BuyVotesFlow({
   const selectedPackage =
     packages.find((pkg) => pkg.id === selectedId) || packages[0] || null
 
-  async function handleSubmit(e) {
+  function handleProceedToQris(e) {
     e.preventDefault()
     if (!selectedPackage) return
 
@@ -118,15 +120,22 @@ export default function BuyVotesFlow({
     }
 
     setFieldErrors({})
+    setStep('qris')
+  }
+
+  async function handleConfirmQrisPayment() {
+    if (!selectedPackage) return
+    setFormError('')
     setSubmitting(true)
 
     try {
       const result = await purchaseVotePackage({
         packageId: selectedPackage.id,
-        buyerName: trimmedName,
-        whatsapp: trimmedWa,
+        buyerName: buyerName.trim(),
+        whatsapp: whatsapp.trim(),
       })
       setReceipt(result)
+      setStep('receipt')
       onCodeGenerated?.(result.code)
       onDataUpdated?.()
     } catch (err) {
@@ -150,7 +159,7 @@ export default function BuyVotesFlow({
     }
   }
 
-  if (receipt) {
+  if (step === 'receipt' && receipt) {
     return (
       <div className="space-y-7">
         <div className="rounded-2xl border border-accent/35 bg-accent/[0.10] p-6 text-center">
@@ -193,6 +202,26 @@ export default function BuyVotesFlow({
     )
   }
 
+  if (step === 'qris' && selectedPackage) {
+    return (
+      <QrisDummyPanel
+        itemTitle={selectedPackage.name}
+        itemSubtitle={`${selectedPackage.votes} suara`}
+        amount={selectedPackage.price}
+        buyerName={buyerName.trim()}
+        whatsapp={whatsapp.trim()}
+        tone="accent"
+        submitting={submitting}
+        error={formError}
+        onBack={() => {
+          setFormError('')
+          setStep('form')
+        }}
+        onConfirm={handleConfirmQrisPayment}
+      />
+    )
+  }
+
   if (loading) {
     return (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -226,7 +255,7 @@ export default function BuyVotesFlow({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-7">
+    <form onSubmit={handleProceedToQris} noValidate className="space-y-7">
       {/* Pilihan paket suara */}
       <div className="space-y-3">
         <p className="text-sm font-medium text-ink">
@@ -374,9 +403,7 @@ export default function BuyVotesFlow({
         disabled={submitting || !selectedPackage}
         className="w-full"
       >
-        {submitting
-          ? 'Memproses QRIS...'
-          : `Bayar dengan QRIS (simulasi) — ${formatRupiah(selectedPackage?.price)}`}
+        Bayar dengan QRIS — {formatRupiah(selectedPackage?.price)}
       </Button>
     </form>
   )
