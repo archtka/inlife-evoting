@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Home from './components/Home'
 import UseVote from './components/UseVote'
 import Button from './components/ui/Button'
+import ErrorBoundary from './components/ui/ErrorBoundary'
 
 function AppShell() {
   const [isUseVoteOpen, setIsUseVoteOpen] = useState(false)
@@ -160,9 +161,11 @@ function AppShell() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <AppShell />
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AppShell />
+      </BrowserRouter>
+    </ErrorBoundary>
   )
 }
 

@@ -25,6 +25,13 @@ export default function Modal({
   const titleId = useId()
   const dialogRef = useRef(null)
   const previousFocusRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+  const disableCloseRef = useRef(disableClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+    disableCloseRef.current = disableClose
+  }, [onClose, disableClose])
 
   useEffect(() => {
     previousFocusRef.current = document.activeElement
@@ -42,9 +49,9 @@ export default function Modal({
     }
 
     function handleKeyDown(e) {
-      if (e.key === 'Escape' && !disableClose) {
+      if (e.key === 'Escape' && !disableCloseRef.current) {
         e.preventDefault()
-        onClose?.()
+        onCloseRef.current?.()
         return
       }
 
@@ -81,7 +88,7 @@ export default function Modal({
         previousFocusRef.current.focus()
       }
     }
-  }, [onClose, disableClose])
+  }, [])
 
   const shadowClass =
     tone === 'tsel' ? 'shadow-modal-tsel' : 'shadow-modal-accent'

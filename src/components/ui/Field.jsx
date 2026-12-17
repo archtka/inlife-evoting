@@ -4,8 +4,6 @@ import { AlertCircle } from 'lucide-react'
 export const INPUT_BASE_CLASS =
   'w-full min-h-[46px] rounded-xl border border-input-line bg-bg/85 px-4 py-2.5 text-base text-ink transition-colors duration-150 hover:border-line focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50'
 
-export const INPUT_TSEL_CLASS = INPUT_BASE_CLASS
-
 export default function Field({
   id,
   label,

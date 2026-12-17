@@ -18,6 +18,7 @@ export default function ImageUpload({
 }) {
   const inputId = useId()
   const inputRef = useRef(null)
+  const sessionUploadsRef = useRef(new Set())
   const [uploading, setUploading] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
@@ -41,10 +42,18 @@ export default function ImageUpload({
 
     try {
       const publicUrl = await uploadImageToStorage(file, folder)
+      sessionUploadsRef.current.add(publicUrl)
       onChange?.(publicUrl)
 
-      if (previousUrl && previousUrl !== publicUrl) {
+      // Hanya hapus file sementara yang baru diunggah di sesi form ini;
+      // jangan hapus foto lama yang masih direferensikan database sebelum form disimpan.
+      if (
+        previousUrl &&
+        previousUrl !== publicUrl &&
+        sessionUploadsRef.current.has(previousUrl)
+      ) {
         await deleteImageFromStorage(previousUrl)
+        sessionUploadsRef.current.delete(previousUrl)
       }
     } catch (err) {
       setError(
@@ -64,7 +73,10 @@ export default function ImageUpload({
     try {
       const oldUrl = value
       onChange?.('')
-      await deleteImageFromStorage(oldUrl)
+      if (sessionUploadsRef.current.has(oldUrl)) {
+        await deleteImageFromStorage(oldUrl)
+        sessionUploadsRef.current.delete(oldUrl)
+      }
     } catch (err) {
       setError(err.message || 'Gagal menghapus foto.')
     } finally {

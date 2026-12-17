@@ -286,19 +286,9 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
     else if (deltaX > 40) handlePrev()
   }
 
-  function handleTouchStart(e) {
-    setIsPaused(true)
-    dragStartXRef.current = e.touches[0]?.clientX ?? null
-  }
-
-  function handleTouchEnd(e) {
-    if (dragStartXRef.current === null) return
-    const endX = e.changedTouches[0]?.clientX ?? dragStartXRef.current
-    const deltaX = endX - dragStartXRef.current
+  function handlePointerCancel() {
     dragStartXRef.current = null
     setIsPaused(false)
-    if (deltaX < -36) handleNext()
-    else if (deltaX > 36) handlePrev()
   }
 
   function handleKeyDown(e) {
@@ -328,8 +318,7 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
       onBlur={() => setIsPaused(false)}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
+      onPointerCancel={handlePointerCancel}
       className="glass-panel relative cursor-grab overflow-hidden rounded-3xl select-none active:cursor-grabbing"
     >
       {/* Glow atmosfer halus di bagian atas wadah hero (maksimal 14%) */}
@@ -362,16 +351,29 @@ function HeroCarousel({ onStartVoting, onViewProducts }) {
                 <div className="order-2 text-left lg:order-1 lg:col-span-6">
                   <Tag tone={isRed ? 'tsel' : 'accent'}>{slide.tag}</Tag>
 
-                  <h1 className="mt-5 text-[30px] font-bold leading-[1.15] text-heading sm:text-4xl lg:text-5xl">
-                    {slide.titleStart}
-                    <span
-                      className={`heading-serif text-[1.12em] ${
-                        isRed ? 'text-tsel-soft' : 'text-accent-hi'
-                      }`}
-                    >
-                      {slide.titleAccent}
-                    </span>
-                  </h1>
+                  {idx === 0 ? (
+                    <h1 className="mt-5 text-[30px] font-bold leading-[1.15] text-heading sm:text-4xl lg:text-5xl">
+                      {slide.titleStart}
+                      <span
+                        className={`heading-serif text-[1.12em] ${
+                          isRed ? 'text-tsel-soft' : 'text-accent-hi'
+                        }`}
+                      >
+                        {slide.titleAccent}
+                      </span>
+                    </h1>
+                  ) : (
+                    <h2 className="mt-5 text-[30px] font-bold leading-[1.15] text-heading sm:text-4xl lg:text-5xl">
+                      {slide.titleStart}
+                      <span
+                        className={`heading-serif text-[1.12em] ${
+                          isRed ? 'text-tsel-soft' : 'text-accent-hi'
+                        }`}
+                      >
+                        {slide.titleAccent}
+                      </span>
+                    </h2>
+                  )}
 
                   <p className="mt-4 max-w-lg text-base leading-relaxed text-muted sm:text-lg">
                     {slide.subtitle}
@@ -794,7 +796,7 @@ function VoteCandidateModal({
   const candidateName = entry.participant?.name || 'Kandidat'
   const candidateImage = entry.participant?.image_url
 
-  // ASUMSI: Cek kuota otomatis dengan jeda singkat ketika kode terisi lengkap (>= 6 karakter)
+  // Cek kuota otomatis dengan jeda singkat ketika kode terisi lengkap (>= 6 karakter)
   useEffect(() => {
     const normalized = voteCode.trim().toUpperCase()
     if (method !== 'code' || normalized.length < 6 || voteSuccess) {

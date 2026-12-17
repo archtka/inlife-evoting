@@ -41,7 +41,7 @@ export default function UseVote({
   const [selectedEntryId, setSelectedEntryId] = useState('')
   const [voteAmount, setVoteAmount] = useState('1')
 
-  // ASUMSI: Kuota kode suara dicek otomatis dengan jeda singkat; tombol "Cek kuota" dihapus
+  // Kuota kode suara dicek otomatis dengan jeda singkat setelah input berhenti
   const [checkingCode, setCheckingCode] = useState(false)
   const [checkedQuota, setCheckedQuota] = useState(null)
   const [codeCheckError, setCodeCheckError] = useState('')

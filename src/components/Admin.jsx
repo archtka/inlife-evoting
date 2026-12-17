@@ -1197,7 +1197,7 @@ function AdminDashboard({
           `Kode suara ${editingCodeRow.code} berhasil diperbarui.`,
         )
       } else {
-        // ASUMSI: Pembuatan kode suara manual oleh admin untuk giveaway atau koreksi kuota.
+        // Pembuatan kode suara manual oleh admin untuk giveaway atau koreksi kuota
         const created = await createUniqueBallotCode({
           buyerName: trimmedName,
           buyerContact: trimmedContact || '-',
@@ -1206,10 +1206,13 @@ function AdminDashboard({
         })
 
         if (remainingVotes !== totalVotes) {
-          await supabase
+          const { error: updateErr } = await supabase
             .from('ballot_codes')
             .update({ remaining_votes: remainingVotes })
             .eq('code', created.code)
+          if (updateErr) {
+            throw new Error(formatSupabaseError(updateErr, 'ballot_codes'))
+          }
         }
 
         showToast(
@@ -1279,7 +1282,8 @@ function AdminDashboard({
   const filteredEntries = useMemo(() => {
     return entries.filter(
       (item) =>
-        entryFilterEventId === 'ALL' || item.event_id === entryFilterEventId,
+        entryFilterEventId === 'ALL' ||
+        String(item.event_id) === String(entryFilterEventId),
     )
   }, [entries, entryFilterEventId])
 
@@ -3034,7 +3038,7 @@ function AdminDashboard({
                       )}
                     </Field>
 
-                    {/* ASUMSI: Tombol buat kode manual untuk kebutuhan giveaway atau koreksi */}
+                    {/* Tombol buat kode manual untuk kebutuhan giveaway atau koreksi */}
                     <Button
                       variant="primary"
                       size="sm"
@@ -3220,7 +3224,7 @@ export default function Admin({ refreshTrigger = 0, onDataChanged }) {
 
       if (!isAdmin) {
         setAuthError(
-          `Akun "${session.user.email}" belum terdaftar di tabel admin_users. Daftarkan user_id (${session.user.id}) lewat SQL Editor Supabase.`,
+          `Akun "${session.user.email}" belum memiliki izin akses admin. Hubungi administrator untuk mendaftarkan akun ini.`,
         )
         setAuthStatus('unauthorized')
         return

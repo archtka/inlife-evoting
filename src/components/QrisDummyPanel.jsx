@@ -93,13 +93,15 @@ export default function QrisDummyPanel({
   showActions = true,
 }) {
   const [secondsLeft, setSecondsLeft] = useState(300)
+  const isExpired = secondsLeft <= 0
 
   useEffect(() => {
+    if (secondsLeft <= 0) return undefined
     const timer = setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0))
     }, 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [secondsLeft])
 
   const qrCells = useMemo(
     () => buildDummyQrModules(`${itemTitle}|${amount}|${buyerName}|${whatsapp}`),
@@ -129,8 +131,14 @@ export default function QrisDummyPanel({
               QRIS Pembayaran
             </span>
           </div>
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[13px] font-medium text-muted">
-            Berlaku {formatTimer(secondsLeft)}
+          <span
+            className={`rounded-full border px-3 py-1 text-[13px] font-medium ${
+              isExpired
+                ? 'border-danger/40 bg-danger/15 text-danger-soft'
+                : 'border-white/[0.08] bg-white/[0.04] text-muted'
+            }`}
+          >
+            {isExpired ? 'QRIS kedaluwarsa' : `Berlaku ${formatTimer(secondsLeft)}`}
           </span>
         </div>
 
@@ -204,17 +212,28 @@ export default function QrisDummyPanel({
       )}
 
       {showActions && (
-        <Button
-          variant={confirmVariant}
-          withArrow
-          disabled={submitting}
-          onClick={onConfirm}
-          className="w-full"
-        >
-          {submitting
-            ? 'Memverifikasi pembayaran...'
-            : 'Saya sudah bayar (simulasi)'}
-        </Button>
+        isExpired ? (
+          <Button
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => setSecondsLeft(300)}
+            className="w-full"
+          >
+            Muat ulang kode QRIS
+          </Button>
+        ) : (
+          <Button
+            variant={confirmVariant}
+            withArrow
+            disabled={submitting}
+            onClick={onConfirm}
+            className="w-full"
+          >
+            {submitting
+              ? 'Memverifikasi pembayaran...'
+              : 'Saya sudah bayar (simulasi)'}
+          </Button>
+        )
       )}
     </div>
   )
